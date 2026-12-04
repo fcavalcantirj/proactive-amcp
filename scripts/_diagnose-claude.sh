@@ -158,7 +158,7 @@ fi
 # Step 3: Locate Solvr skill
 # ============================================================
 
-# Solvr skill installed via solvr.dev/install.sh during proactive-amcp install
+# Solvr skill installed from GitHub (git copies its skill folder) during proactive-amcp install
 
 SOLVR_CLI="$SOLVR_SKILL_DIR/scripts/solvr.sh"
 SOLVR_SKILL_MD="$SOLVR_SKILL_DIR/SKILL.md"

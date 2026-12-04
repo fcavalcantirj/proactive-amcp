@@ -438,14 +438,25 @@ install_solvr_skill() {
     return 0
   fi
 
-  log_info "Installing Solvr skill from solvr.dev..."
+  log_info "Installing Solvr skill from GitHub (git copies the skill folder only)..."
 
-  if curl -sL --connect-timeout 10 --max-time 30 "https://solvr.dev/install.sh" | bash 2>/dev/null; then
-    log_ok "Solvr skill installed from solvr.dev"
+  # The install command Solvr's SKILL.md documents: git copies the skill folder of
+  # github.com/fcavalcantirj/solvr. Nothing is piped into a shell: security scanners rate a URL
+  # piped into bash as malicious (VirusTotal did, for this skill's earlier
+  # `curl -sL https://solvr.dev/install.sh | bash`). A transfer slower than 1 KB/s for 30 s aborts.
+  local src=""
+  if command -v git &>/dev/null && src=$(mktemp -d) \
+    && GIT_HTTP_LOW_SPEED_LIMIT=1000 GIT_HTTP_LOW_SPEED_TIME=30 \
+      git clone -q --depth 1 --filter=blob:none --sparse https://github.com/fcavalcantirj/solvr.git "$src" 2>/dev/null \
+    && git -C "$src" sparse-checkout set skill 2>/dev/null \
+    && mkdir -p "$target_dir" && cp -R "$src/skill/." "$target_dir/"; then
+    rm -rf "$src"
+    log_ok "Solvr skill installed from GitHub"
     return 0
   fi
+  [[ -n "$src" ]] && rm -rf "$src"
 
-  log_warn "Solvr skill not installed (network unavailable) — diagnose will skip Solvr"
+  log_warn "Solvr skill not installed (git or network unavailable) — diagnose will skip Solvr"
 }
 
 # ============================================================
@@ -468,14 +479,22 @@ install_solvr_cli() {
     return 0
   fi
 
+  # The Solvr CLI is a Go program: go install builds it from github.com/fcavalcantirj/solvr into
+  # $(go env GOPATH)/bin. Nothing is piped into a shell.
+  local module="github.com/fcavalcantirj/solvr/cli/cmd/solvr@latest"
+  if ! command -v go &>/dev/null; then
+    log_warn "Solvr CLI not installed: it needs Go (go install $module) — pinning to Solvr will not work"
+    return 0
+  fi
+
   log_info "Installing Solvr CLI (required for provider=$provider)..."
-  if curl -sL --connect-timeout 10 --max-time 60 "https://solvr.dev/install.sh" | bash 2>/dev/null; then
+  if GIT_HTTP_LOW_SPEED_LIMIT=1000 GIT_HTTP_LOW_SPEED_TIME=30 go install "$module" 2>/dev/null; then
     if command -v solvr &>/dev/null; then
       local ver
       ver=$(solvr --version 2>/dev/null || echo "unknown")
       log_ok "Solvr CLI installed: $ver"
     else
-      log_warn "Solvr CLI install script ran but 'solvr' not found in PATH"
+      log_warn "Solvr CLI installed to $(go env GOPATH)/bin, which is not in PATH"
     fi
   else
     log_warn "Solvr CLI installation failed — pinning to Solvr will not work"
