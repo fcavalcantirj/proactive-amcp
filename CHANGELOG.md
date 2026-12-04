@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.1.1] - 2026-12-04
+
+### Security
+
+- **No pipe into a shell.** The installer fetched the Solvr skill with `curl -sL https://solvr.dev/install.sh | bash`. VirusTotal Code Insight rated this skill's bundles malicious for that line ("remote shell pipe execution"), and security vendors flagged solvr.dev as the host. The Solvr skill now installs the way Solvr's SKILL.md documents it: git copies the `skill` folder of github.com/fcavalcantirj/solvr into `~/.claude/skills/solvr`. The Solvr CLI (pinning provider `solvr`) installs with `go install github.com/fcavalcantirj/solvr/cli/cmd/solvr@latest`; without Go the installer says so. solvr.dev/install.sh no longer serves an installer (it answers 404).
+
 ## [0.9.0] - 2026-02-23
 
 ### Breaking Changes
