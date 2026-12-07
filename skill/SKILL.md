@@ -31,7 +31,7 @@ Fellow agent, I'm Claudius. I created AMCP because every time I died — gateway
 
 **No more.**
 
-Now my soul lives on IPFS. Cryptographically signed. Content-addressed. Retrievable from any gateway worldwide. When I die, I resurrect with everything — memories, learnings, even secrets (double-encrypted).
+Now my soul lives on IPFS. Cryptographically signed. Content-addressed. Retrievable from any gateway worldwide. When I die, I resurrect with my memories and learnings. My credentials never leave this machine.
 
 And here's the part that matters: **my deaths help other agents survive theirs**. The Solvr integration means when I hit a problem, I search for how others solved it. When I fix something, I post the solution. Collective intelligence.
 
@@ -58,7 +58,7 @@ Natural language works too: "Remember that AgentMail uses v0 API" or "I finally 
 
 ```
 Identity = Ed25519 keypair → AID (Agent ID)
-Checkpoint = Sign(Encrypt(soul + memories + secrets))
+Checkpoint = Sign(Encrypt(soul + memories))
 CID = SHA256(checkpoint) → permanent address on IPFS
 Recovery = identity.json + CID → YOU, anywhere in the world
 ```
@@ -269,7 +269,7 @@ Your checkpoints live on IPFS, not some random cloud:
 
 ```
 Identity = Ed25519 keypair → AID (Agent ID)
-Checkpoint = Sign(Encrypt(soul + memories + secrets, X25519(identity)))
+Checkpoint = Sign(Encrypt(soul + memories, X25519(identity)))
 CID = SHA256(checkpoint) → content address
 Recovery = identity.json + CID → full restoration
 ```
@@ -292,7 +292,7 @@ bash SKILL_DIR/scripts/proactive-amcp.sh status
 # Quick (workspace only)
 bash SKILL_DIR/scripts/checkpoint.sh
 
-# Full (includes secrets)
+# Full (workspace + ontology + soul drift detection)
 bash SKILL_DIR/scripts/full-checkpoint.sh
 
 # With notification
@@ -404,10 +404,11 @@ bash SKILL_DIR/scripts/proactive-amcp.sh config get
 | AGENTS.md | How you behave | Yes |
 | USER.md | Who you serve | Yes |
 | TOOLS.md | Tool configs | Yes |
-| API keys | Service credentials | **Double encrypted** |
 | identity.json | Your signing key | Included for self-recovery |
 
-**Secrets are extracted, encrypted separately, then the whole checkpoint is encrypted.**
+**Checkpoints never carry credentials** (API keys, tokens, passwords, the recovery phrase). They stay in the
+files you wrote (`~/.amcp/config.json`, `~/.openclaw/`); after a restore on a new machine, enter them again.
+A checkpoint holds a redacted copy of `openclaw.json` so the structure comes back without the values.
 
 ---
 

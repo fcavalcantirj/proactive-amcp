@@ -6,193 +6,14 @@
 #   SCRIPT_DIR, AMCP_CLI, IDENTITY_PATH, CONFIG_FILE
 #   CONTENT_DIR, CHECKPOINT_DIR, LAST_CHECKPOINT_FILE, KEEP_CHECKPOINTS
 #   AGENT_NAME, PREVIOUS_CID, PINATA_JWT, PINNING_PROVIDER
+#
+# A checkpoint holds the workspace, the public identity and a redacted copy of
+# openclaw.json. It never carries credentials, tokens or the recovery mnemonic
+# (1.2.0): those stay in the files the user wrote and are re-entered after a restore.
 #   NOTIFY, FORCE_CHECKPOINT, SMART_CHECKPOINT, DRY_RUN
 #   SKIP_EVOLUTION, NO_SOLVR_METADATA
 #   pin_to_pinata(), pin_to_solvr(), do_pinning()
 #   scan_for_secrets(), register_with_solvr(), rotate_checkpoints()
-
-# ============================================================
-# Full secret extraction (extended beyond quick mode)
-# ============================================================
-extract_all_secrets() {
-  python3 << 'PYEOF'
-import json
-import os
-
-secrets = []
-
-# 1. AMCP config (Pinata, recovery, API keys)
-amcp_path = os.path.expanduser("~/.amcp/config.json")
-if os.path.exists(amcp_path):
-    with open(amcp_path) as f:
-        amcp = json.load(f)
-
-    if "pinata" in amcp:
-        if amcp["pinata"].get("jwt"):
-            secrets.append({
-                "key": "PINATA_JWT",
-                "value": amcp["pinata"]["jwt"],
-                "type": "jwt",
-                "targets": [{"kind": "file", "path": amcp_path, "jsonPath": "pinata.jwt"}]
-            })
-        if amcp["pinata"].get("apiKey"):
-            secrets.append({
-                "key": "PINATA_API_KEY",
-                "value": amcp["pinata"]["apiKey"],
-                "type": "api_key",
-                "targets": [{"kind": "file", "path": amcp_path, "jsonPath": "pinata.apiKey"}]
-            })
-        if amcp["pinata"].get("secret"):
-            secrets.append({
-                "key": "PINATA_SECRET",
-                "value": amcp["pinata"]["secret"],
-                "type": "credential",
-                "targets": [{"kind": "file", "path": amcp_path, "jsonPath": "pinata.secret"}]
-            })
-
-    if "apiKeys" in amcp:
-        if amcp["apiKeys"].get("aclawdemy", {}).get("jwt"):
-            secrets.append({
-                "key": "ACLAWDEMY_JWT",
-                "value": amcp["apiKeys"]["aclawdemy"]["jwt"],
-                "type": "jwt",
-                "targets": [{"kind": "file", "path": amcp_path, "jsonPath": "apiKeys.aclawdemy.jwt"}]
-            })
-        if amcp["apiKeys"].get("agentarxiv"):
-            secrets.append({
-                "key": "AGENTARXIV_API_KEY",
-                "value": amcp["apiKeys"]["agentarxiv"],
-                "type": "api_key",
-                "targets": [{"kind": "file", "path": amcp_path, "jsonPath": "apiKeys.agentarxiv"}]
-            })
-        if amcp["apiKeys"].get("brave"):
-            secrets.append({
-                "key": "BRAVE_SEARCH_API_KEY",
-                "value": amcp["apiKeys"]["brave"],
-                "type": "api_key",
-                "targets": [{"kind": "file", "path": amcp_path, "jsonPath": "apiKeys.brave"}]
-            })
-
-    # AgentMemory credentials
-    if "agentmemory" in amcp:
-        if amcp["agentmemory"].get("email"):
-            secrets.append({
-                "key": "AGENTMEMORY_EMAIL",
-                "value": amcp["agentmemory"]["email"],
-                "type": "credential",
-                "targets": [{"kind": "file", "path": amcp_path, "jsonPath": "agentmemory.email"}]
-            })
-        if amcp["agentmemory"].get("password"):
-            secrets.append({
-                "key": "AGENTMEMORY_PASSWORD",
-                "value": amcp["agentmemory"]["password"],
-                "type": "credential",
-                "targets": [{"kind": "file", "path": amcp_path, "jsonPath": "agentmemory.password"}]
-            })
-
-    # Recovery mnemonic (CRITICAL)
-    if "recovery" in amcp:
-        if amcp["recovery"].get("mnemonic"):
-            secrets.append({
-                "key": "AMCP_MNEMONIC",
-                "value": amcp["recovery"]["mnemonic"],
-                "type": "mnemonic",
-                "targets": [{"kind": "file", "path": amcp_path, "jsonPath": "recovery.mnemonic"}]
-            })
-
-# 2. OpenClaw config (skills API keys)
-oc_path = os.path.expanduser("~/.openclaw/openclaw.json")
-if os.path.exists(oc_path):
-    with open(oc_path) as f:
-        oc = json.load(f)
-
-    skills = oc.get("skills", {}).get("entries", {})
-    for name, cfg in skills.items():
-        if isinstance(cfg, dict) and "apiKey" in cfg:
-            key_name = name.upper().replace("-", "_") + "_API_KEY"
-            secrets.append({
-                "key": key_name,
-                "value": cfg["apiKey"],
-                "type": "api_key",
-                "targets": [{"kind": "file", "path": oc_path, "jsonPath": f"skills.entries.{name}.apiKey"}]
-            })
-
-    # Google Keyring Password
-    gog_cfg = skills.get("gog", {})
-    if gog_cfg.get("keyringPassword"):
-        secrets.append({
-            "key": "GOG_KEYRING_PASSWORD",
-            "value": gog_cfg["keyringPassword"],
-            "type": "credential",
-            "targets": [{"kind": "file", "path": oc_path, "jsonPath": "skills.entries.gog.keyringPassword"}]
-        })
-
-    # Web search API key
-    web_search = oc.get("tools", {}).get("web", {}).get("search", {})
-    if web_search.get("apiKey"):
-        existing = [s["key"] for s in secrets]
-        if "BRAVE_SEARCH_API_KEY" not in existing:
-            secrets.append({
-                "key": "BRAVE_SEARCH_API_KEY",
-                "value": web_search["apiKey"],
-                "type": "api_key",
-                "targets": [{"kind": "file", "path": oc_path, "jsonPath": "tools.web.search.apiKey"}]
-            })
-
-# 3. Auth profiles (tokens)
-auth_path = os.path.expanduser("~/.openclaw/auth-profiles.json")
-if os.path.exists(auth_path):
-    with open(auth_path) as f:
-        auth = json.load(f)
-
-    for profile, cfg in auth.get("profiles", {}).items():
-        if "token" in cfg:
-            token_val = cfg["token"].get("key", "") if isinstance(cfg["token"], dict) else cfg["token"]
-            if token_val:
-                secrets.append({
-                    "key": f"{profile.upper()}_TOKEN",
-                    "value": token_val,
-                    "type": "token",
-                    "targets": [{"kind": "file", "path": auth_path, "jsonPath": f"profiles.{profile}.token.key"}]
-                })
-
-# 4. Check AgentMemory vault for expected keys
-existing_keys = [s["key"] for s in secrets]
-expected_keys = [
-    ("MOLTBOOK_TOKEN", "token"),
-    ("CLAWDHUB_TOKEN", "api_key"),
-]
-for key, key_type in expected_keys:
-    if key not in existing_keys:
-        import subprocess
-        try:
-            result = subprocess.run(
-                ["agentmemory", "secret", "get", key, "--show"],
-                capture_output=True, text=True, timeout=10
-            )
-            if result.returncode == 0:
-                value = result.stdout.strip()
-                if value and not value.startswith("Error"):
-                    secrets.append({
-                        "key": key,
-                        "value": value,
-                        "type": key_type,
-                        "targets": [{"kind": "env", "name": key}]
-                    })
-        except (OSError, subprocess.TimeoutExpired, ValueError):
-            pass
-
-# Deduplicate by key
-seen = set()
-unique_secrets = []
-for s in secrets:
-    if s["key"] not in seen:
-        seen.add(s["key"])
-        unique_secrets.append(s)
-
-print(json.dumps(unique_secrets, indent=2))
-PYEOF
-}
 
 # ============================================================
 # Ontology graph CID computation
@@ -365,10 +186,9 @@ PYEOF
 run_full_checkpoint() {
   CHECKPOINT_TYPE="full"
   STAGING_DIR="$HOME/.amcp/staging-$$"
-  SECRETS_FILE="$HOME/.amcp/secrets-full.json"
 
-  # Override cleanup for full mode (staging + secrets)
-  trap 'rm -rf "$STAGING_DIR"; rm -f "$SECRETS_FILE"' EXIT
+  # Override cleanup for full mode (staging)
+  trap 'rm -rf "$STAGING_DIR"' EXIT
 
   compute_soul_hash
   detect_soul_drift
@@ -382,17 +202,6 @@ run_full_checkpoint() {
   echo "Agent: $AGENT_NAME"
   echo "Identity: $IDENTITY_PATH"
   [ -n "$PREVIOUS_CID" ] && echo "Previous CID: $PREVIOUS_CID"
-  echo ""
-  echo "=== STAGE 1: Extracting ALL secrets ==="
-
-  extract_all_secrets > "$SECRETS_FILE"
-  chmod 600 "$SECRETS_FILE"
-  SECRET_COUNT=$(python3 -c "import json; print(len(json.load(open('$SECRETS_FILE'))))")
-  echo "Found $SECRET_COUNT secrets"
-  if [ "$DRY_RUN" = true ]; then
-    echo "Secrets found:"
-    python3 -c "import json; [print(f'  - {s[\"key\"]} ({s[\"type\"]})') for s in json.load(open('$SECRETS_FILE'))]"
-  fi
 
   # Compute ontology CID
   compute_ontology_cid
@@ -500,9 +309,8 @@ except: pass
 
   if [ "$DRY_RUN" = true ]; then
     echo "=== DRY RUN COMPLETE ==="
-    echo "Would checkpoint $SECRET_COUNT secrets and $TOTAL_SIZE of content"
+    echo "Would checkpoint $TOTAL_SIZE of content"
     rm -rf "$STAGING_DIR"
-    rm -f "$SECRETS_FILE"
     exit 0
   fi
 
@@ -518,13 +326,13 @@ except: pass
   echo "=== STAGE 3: Creating encrypted checkpoint ==="
   if [ "$NOTIFY" = "--notify" ]; then
     [ -x "$SCRIPT_DIR/notify.sh" ] && "$SCRIPT_DIR/notify.sh" \
-      "🔄 [$AGENT_NAME] Starting FULL checkpoint ($TOTAL_SIZE, $SECRET_COUNT secrets)..."
+      "🔄 [$AGENT_NAME] Starting FULL checkpoint ($TOTAL_SIZE)..."
   fi
 
   TIMESTAMP=$(date +%Y%m%d-%H%M%S)
   CHECKPOINT_PATH="$CHECKPOINT_DIR/full-checkpoint-$TIMESTAMP.amcp"
 
-  AMCP_ARGS="checkpoint create --identity $IDENTITY_PATH --content $STAGING_DIR --secrets $SECRETS_FILE --out $CHECKPOINT_PATH"
+  AMCP_ARGS="checkpoint create --identity $IDENTITY_PATH --content $STAGING_DIR --out $CHECKPOINT_PATH"
   [ -n "$PREVIOUS_CID" ] && AMCP_ARGS="$AMCP_ARGS --previous $PREVIOUS_CID"
 
   echo "Running: $AMCP_CLI $AMCP_ARGS"
@@ -560,7 +368,7 @@ data = {
     'localPath': '''$CHECKPOINT_PATH''',
     'timestamp': '$(date -Iseconds)',
     'previousCID': '''$PREVIOUS_CID''',
-    'secretCount': $SECRET_COUNT,
+    'secretCount': 0,
     'contentSize': '''$TOTAL_SIZE''',
     'checkpointSize': '''$CHECKPOINT_SIZE''',
     'type': 'full',
@@ -590,12 +398,10 @@ with open('$LAST_CHECKPOINT_FILE', 'w') as f:
     if [ -n "$CID" ]; then
       [ -x "$SCRIPT_DIR/notify.sh" ] && "$SCRIPT_DIR/notify.sh" "✅ [$AGENT_NAME] FULL checkpoint complete!
 📦 Size: $CHECKPOINT_SIZE ($TOTAL_SIZE content)
-🔐 Secrets: $SECRET_COUNT
 📍 CID: $CID (provider: $PINNING_PROVIDER)"
     else
       [ -x "$SCRIPT_DIR/notify.sh" ] && "$SCRIPT_DIR/notify.sh" "✅ [$AGENT_NAME] FULL checkpoint complete (local only)
-📦 Size: $CHECKPOINT_SIZE
-🔐 Secrets: $SECRET_COUNT"
+📦 Size: $CHECKPOINT_SIZE"
     fi
   fi
 
@@ -604,7 +410,6 @@ with open('$LAST_CHECKPOINT_FILE', 'w') as f:
   echo "=============================================="
   echo "CID: ${CID:-'(local only)'}"
   echo "Path: $CHECKPOINT_PATH"
-  echo "Secrets: $SECRET_COUNT"
   echo "Size: $CHECKPOINT_SIZE"
   echo "=============================================="
 }

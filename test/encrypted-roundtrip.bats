@@ -27,7 +27,6 @@ setup() {
     _checkpoint-decrypt.sh
     _secrets-scan.sh
     solvr-integration.sh
-    _secrets-inject.sh
   )
   for f in "${scripts_to_copy[@]}"; do
     if [ -f "$REAL_SCRIPT_DIR/$f" ]; then

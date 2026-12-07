@@ -174,10 +174,9 @@ Lock file + PID tracking prevents concurrent resurrection. Exponential backoff (
 
 ### Secret Management
 
-Three scripts handle secrets throughout the lifecycle:
+Two scripts keep secrets out of checkpoints and commits (checkpoints never carry credentials since 1.2.0):
 
 - `scan-secrets.sh` — 11 regex patterns (GitHub PAT, OpenAI, Solvr, AgentMail, AWS, JWT, Telegram, etc.)
-- `inject-secrets.sh` — Restore secrets from checkpoint backup to config files
 - `pre-commit-secrets.sh` — Git hook to block accidental secret commits
 
 Secrets live in `~/.amcp/config.json`, never in `identity.json`.

@@ -115,9 +115,6 @@ amcp identity create --out ~/.amcp/identity.json
 
 # Resurrect from checkpoint
 ./scripts/resuscitate.sh --from-cid QmXXX...
-
-# Inject secrets from backup
-./scripts/inject-secrets.sh /path/to/secrets.json
 ```
 
 ## Storage Providers

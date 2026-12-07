@@ -1,10 +1,20 @@
 # Changelog
 
+## [1.2.0] - 2026-12-07
+
+### Security
+
+- **Checkpoints never carry credentials.** Quick and full checkpoints used to read API keys, OAuth tokens, passwords, the Google keyring password and the recovery mnemonic out of `~/.amcp/config.json`, `~/.openclaw/openclaw.json`, `~/.openclaw/auth-profiles.json` and the AgentMemory vault, and hand them to `amcp checkpoint create --secrets`. VirusTotal Code Insight rated the skill malicious for it ("harvests credentials, OAuth tokens and recovery mnemonics … uploaded to public IPFS gateways"). A checkpoint now holds the workspace, the public identity and a redacted copy of `openclaw.json`; credentials stay in the files the user wrote.
+- **Restores write no secrets.** `resuscitate`, `restore-agent` and the Solvr resurrect no longer ask `amcp` for `--out-secrets` and no longer inject secrets into config files, `~/.bashrc` or systemd env files. The injector (`_secrets-inject.sh`, `load-credentials.sh`, `inject-secrets.sh`) is removed; `secrets inject` exits 2 with that reason. After a restore on a new machine, enter credentials again.
+- **No hardcoded bot token.** `skill/scripts/validate-bot-token.sh`, a development script nothing called, held a Telegram bot token (revoked: Telegram answers `Unauthorized`). It is removed.
+- `checkpoint --include-secrets` and `--no-secrets` are accepted and ignored, so existing cron lines keep running; `--include-secrets` prints a warning.
+- New guard `test/no-credentials.bats` over `scripts/`, `skill/` and `package/`: no secrets file handed to or asked of `amcp`, no read of the recovery mnemonic, no `~/.bashrc` writes, no Telegram bot token, no download piped into a shell.
+
 ## [1.1.1] - 2026-12-04
 
 ### Security
 
-- **No pipe into a shell.** The installer fetched the Solvr skill with `curl -sL https://solvr.dev/install.sh | bash`. VirusTotal Code Insight rated this skill's bundles malicious for that line ("remote shell pipe execution"), and security vendors flagged solvr.dev as the host. The Solvr skill now installs the way Solvr's SKILL.md documents it: git copies the `skill` folder of github.com/fcavalcantirj/solvr into `~/.claude/skills/solvr`. The Solvr CLI (pinning provider `solvr`) installs with `go install github.com/fcavalcantirj/solvr/cli/cmd/solvr@latest`; without Go the installer says so. solvr.dev/install.sh no longer serves an installer (it answers 404).
+- **No pipe into a shell.** The installer downloaded a script from solvr.dev/install.sh and piped it into bash. VirusTotal Code Insight rated this skill's bundles malicious for that line ("remote shell pipe execution"), and security vendors flagged solvr.dev as the host. The Solvr skill now installs the way Solvr's SKILL.md documents it: git copies the `skill` folder of github.com/fcavalcantirj/solvr into `~/.claude/skills/solvr`. The Solvr CLI (pinning provider `solvr`) installs with `go install github.com/fcavalcantirj/solvr/cli/cmd/solvr@latest`; without Go the installer says so. solvr.dev/install.sh no longer serves an installer (it answers 404).
 
 ## [0.9.0] - 2026-02-23
 

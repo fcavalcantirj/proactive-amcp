@@ -442,8 +442,8 @@ install_solvr_skill() {
 
   # The install command Solvr's SKILL.md documents: git copies the skill folder of
   # github.com/fcavalcantirj/solvr. Nothing is piped into a shell: security scanners rate a URL
-  # piped into bash as malicious (VirusTotal did, for this skill's earlier
-  # `curl -sL https://solvr.dev/install.sh | bash`). A transfer slower than 1 KB/s for 30 s aborts.
+  # piped into bash as malicious (VirusTotal did, for this skill's earlier installer, which
+  # downloaded a script from solvr.dev and ran it). A transfer slower than 1 KB/s for 30 s aborts.
   local src=""
   if command -v git &>/dev/null && src=$(mktemp -d) \
     && GIT_HTTP_LOW_SPEED_LIMIT=1000 GIT_HTTP_LOW_SPEED_TIME=30 \

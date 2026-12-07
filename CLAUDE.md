@@ -69,7 +69,6 @@ scripts/
   session-fix.sh       Repair corrupted JSONL session transcripts (57L)
   notify.sh            Telegram + email alerts, graceful degradation (126L)
   scan-secrets.sh      Shared scanner, 11 regex patterns, sourced by checkpoints (160L)
-  inject-secrets.sh    Restore secrets from backup to file/env/systemd (186L)
   pre-commit-secrets.sh  Git hook to block secret commits (95L)
   solvr-register.sh    Auto-register child Solvr account, protocol-08 naming (409L)
   spawn-child.sh       Simpler child agent registration wrapper (232L)
@@ -102,7 +101,7 @@ test/
   watchdog.bats        State transitions, retry backoff (212L)
   diagnose.bats        Gateway checks, session corruption (292L)
   session-fix.bats     Corruption repair (198L)
-  inject-secrets.bats  Secret injection targets (138L)
+  no-credentials.bats  Shipped trees: no secrets to amcp, no ~/.bashrc writes, no bot token, no download piped into a shell
   resuscitate.bats     Tier cascade, Solvr search (152L)
 
 ralph.sh               Dev tool: multi-iteration runner (176L)
@@ -169,7 +168,7 @@ After workspace restore during resurrection, `resuscitate.sh` calls `recreate-ve
 ```
 resuscitate.sh (Tier 3 rehydrate)
   → workspace restored from checkpoint
-  → inject-secrets.sh restores API keys
+  → credentials are not restored (checkpoints never carry them since 1.2.0)
   → recreate-venvs.sh "$CONTENT_DIR/memory/venvs-manifest.json"
   → gateway restart
 ```

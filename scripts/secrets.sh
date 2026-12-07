@@ -3,12 +3,10 @@
 #
 # Subcommands:
 #   scan         Scan directory for cleartext secrets before checkpoint
-#   inject       Inject secrets from JSON to file/env/systemd targets
 #   pre-commit   Git pre-commit hook to block secret commits
 #
 # Usage:
 #   secrets.sh scan <directory> [--force]
-#   secrets.sh inject <secrets.json>
 #   secrets.sh pre-commit
 #
 # The scan subcommand is also sourceable as a library for scan_for_secrets().
@@ -26,20 +24,15 @@ Usage: $(basename "$0") <subcommand> [args...]
 
 Subcommands:
   scan         Scan directory for cleartext secrets (--force to bypass)
-  inject       Inject secrets from JSON to targets (file/env/systemd)
   pre-commit   Run git pre-commit hook to block secret commits
 
 Scan options:
   <directory>    Directory to scan (required)
   --force        Continue even if secrets found
 
-Inject arguments:
-  <secrets.json> Path to secrets JSON file (required)
-
 Examples:
   $(basename "$0") scan ~/.openclaw/workspace
   $(basename "$0") scan ~/.openclaw/workspace --force
-  $(basename "$0") inject /tmp/secrets.json
   $(basename "$0") pre-commit
 
 Run '$(basename "$0") <subcommand> --help' for details.
@@ -53,8 +46,9 @@ case "${1:-}" in
     exec "$SCRIPT_DIR/_secrets-scan.sh" "$@"
     ;;
   inject)
-    shift
-    exec "$SCRIPT_DIR/_secrets-inject.sh" "$@"
+    # Removed in 1.2.0: checkpoints never carry credentials, so there is nothing to inject.
+    echo "ERROR: 'secrets inject' was removed in 1.2.0: checkpoints never carry credentials" >&2
+    exit 2
     ;;
   pre-commit)
     shift

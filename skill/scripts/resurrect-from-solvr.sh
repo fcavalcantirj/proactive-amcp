@@ -398,15 +398,13 @@ fi
 echo ""
 echo "  Decrypting and restoring checkpoint..."
 
-SECRETS_TMP=$(mktemp "/tmp/resurrect-secrets-XXXXXX.json")
 CONTENT_TMP=$(mktemp -d "/tmp/resurrect-content-XXXXXX")
-trap 'rm -f "$CHECKPOINT_TMP" "$SECRETS_TMP"; rm -rf "$CONTENT_TMP"' EXIT
+trap 'rm -f "$CHECKPOINT_TMP"; rm -rf "$CONTENT_TMP"' EXIT
 
 if ! "$AMCP_CLI" resuscitate \
      --checkpoint "$CHECKPOINT_TMP" \
      --identity "$IDENTITY_PATH" \
-     --out-content "$CONTENT_TMP" \
-     --out-secrets "$SECRETS_TMP" 2>&1; then
+     --out-content "$CONTENT_TMP" 2>&1; then
   echo "ERROR: Failed to decrypt/verify checkpoint" >&2
   echo "  The checkpoint may have been created with a different identity." >&2
   exit 1
@@ -434,15 +432,8 @@ if [ -d "$CONTENT_TMP" ] && [ "$(ls -A "$CONTENT_TMP" 2>/dev/null)" ]; then
   done
 fi
 
-# Inject secrets
-if [ -f "$SECRETS_TMP" ] && [ -s "$SECRETS_TMP" ]; then
-  echo "  Injecting secrets..."
-  if [ -x "$SCRIPT_DIR/load-credentials.sh" ]; then
-    "$SCRIPT_DIR/load-credentials.sh" "$SECRETS_TMP" 2>&1 || echo "  WARN: Secret injection had errors (non-fatal)"
-  else
-    echo "  WARN: load-credentials.sh not found, skipping secret injection"
-  fi
-fi
+# Credentials are not restored: checkpoints never carry them since 1.2.0.
+echo "  Credentials are not restored from checkpoints; on a new machine, enter them again in ~/.amcp/config.json and ~/.openclaw/"
 
 # Validate learning storage (if present)
 LEARNING_DIR="$CONTENT_DIR/memory/learning"

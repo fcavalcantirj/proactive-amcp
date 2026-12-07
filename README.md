@@ -45,7 +45,7 @@ bash ~/.openclaw/skills/proactive-amcp/scripts/init.sh
 
 ## Why IPFS?
 
-Your agent's identity, memories, and secrets are too important for a single server.
+Your agent's identity and memories are too important for a single server. (Its credentials never leave the machine.)
 
 ```
 checkpoint → encrypt + sign → CID (bafkrei...) → IPFS → any gateway, anywhere
@@ -85,7 +85,7 @@ bash scripts/proactive-amcp.sh status
 # Create checkpoint
 bash scripts/checkpoint.sh
 
-# Full checkpoint (includes secrets)
+# Full checkpoint (workspace + ontology; never credentials)
 bash scripts/full-checkpoint.sh
 
 # Resurrect from last checkpoint

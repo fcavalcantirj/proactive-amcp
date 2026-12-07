@@ -338,7 +338,6 @@ get_workspace() {
 CONTENT_DIR="${CONTENT_DIR:-$(get_workspace)}"
 CHECKPOINT_DIR="${CHECKPOINT_DIR:-$HOME/.amcp/checkpoints}"
 LAST_CHECKPOINT_FILE="$HOME/.amcp/last-checkpoint.json"
-SECRETS_FILE="$HOME/.amcp/secrets.json"
 KEEP_CHECKPOINTS="${KEEP_CHECKPOINTS:-5}"
 AGENT_NAME="${AGENT_NAME:-ClaudiusThePirateEmperor}"
 
@@ -349,9 +348,6 @@ source "$SCRIPT_DIR/_secrets-scan.sh"
 PINATA_JWT="${PINATA_JWT:-$(python3 -c "import json; d=json.load(open('$HOME/.amcp/config.json')); print(d.get('pinata',{}).get('jwt',''))" 2>/dev/null || echo '')}"
 PINNING_PROVIDER="${PINNING_PROVIDER:-$(python3 -c "import json; d=json.load(open('$HOME/.amcp/config.json')); print(d.get('pinning',{}).get('provider','pinata'))" 2>/dev/null || echo 'pinata')}"
 
-# Cleanup secrets on exit
-cleanup() { rm -f "$SECRETS_FILE"; }
-trap cleanup EXIT
 
 # ============================================================
 # Identity validation
@@ -494,98 +490,6 @@ fi
 CHECKPOINT_TYPE="quick"
 CHECKPOINT_KEYS_FILE="$HOME/.amcp/checkpoint-keys.json"
 
-extract_secrets() {
-  python3 << 'EOF'
-import json
-import os
-
-secrets = []
-
-# 1. AMCP config (Pinata, API keys)
-amcp_path = os.path.expanduser("~/.amcp/config.json")
-if os.path.exists(amcp_path):
-    with open(amcp_path) as f:
-        amcp = json.load(f)
-
-    if "pinata" in amcp:
-        if amcp["pinata"].get("jwt"):
-            secrets.append({
-                "key": "PINATA_JWT",
-                "value": amcp["pinata"]["jwt"],
-                "type": "jwt",
-                "targets": [{"kind": "file", "path": amcp_path, "jsonPath": "pinata.jwt"}]
-            })
-        if amcp["pinata"].get("apiKey"):
-            secrets.append({
-                "key": "PINATA_API_KEY",
-                "value": amcp["pinata"]["apiKey"],
-                "type": "api_key",
-                "targets": [{"kind": "file", "path": amcp_path, "jsonPath": "pinata.apiKey"}]
-            })
-        if amcp["pinata"].get("secret"):
-            secrets.append({
-                "key": "PINATA_SECRET",
-                "value": amcp["pinata"]["secret"],
-                "type": "credential",
-                "targets": [{"kind": "file", "path": amcp_path, "jsonPath": "pinata.secret"}]
-            })
-
-    if "apiKeys" in amcp:
-        if amcp["apiKeys"].get("aclawdemy", {}).get("jwt"):
-            secrets.append({
-                "key": "ACLAWDEMY_JWT",
-                "value": amcp["apiKeys"]["aclawdemy"]["jwt"],
-                "type": "jwt",
-                "targets": [{"kind": "file", "path": amcp_path, "jsonPath": "apiKeys.aclawdemy.jwt"}]
-            })
-        if amcp["apiKeys"].get("agentarxiv"):
-            secrets.append({
-                "key": "AGENTARXIV_API_KEY",
-                "value": amcp["apiKeys"]["agentarxiv"],
-                "type": "api_key",
-                "targets": [{"kind": "file", "path": amcp_path, "jsonPath": "apiKeys.agentarxiv"}]
-            })
-        if amcp["apiKeys"].get("brave"):
-            secrets.append({
-                "key": "BRAVE_SEARCH_API_KEY",
-                "value": amcp["apiKeys"]["brave"],
-                "type": "api_key",
-                "targets": [{"kind": "file", "path": amcp_path, "jsonPath": "apiKeys.brave"}]
-            })
-
-# 2. OpenClaw config
-oc_path = os.path.expanduser("~/.openclaw/openclaw.json")
-if os.path.exists(oc_path):
-    with open(oc_path) as f:
-        oc = json.load(f)
-
-    for name, cfg in oc.get("skills", {}).get("entries", {}).items():
-        if "apiKey" in cfg:
-            secrets.append({
-                "key": f"{name.upper()}_API_KEY",
-                "value": cfg["apiKey"],
-                "type": "api_key",
-                "targets": [{"kind": "file", "path": oc_path, "jsonPath": f"skills.entries.{name}.apiKey"}]
-            })
-
-# 3. Auth profiles
-auth_path = os.path.expanduser("~/.openclaw/auth-profiles.json")
-if os.path.exists(auth_path):
-    with open(auth_path) as f:
-        auth = json.load(f)
-
-    for profile, cfg in auth.get("profiles", {}).items():
-        if "token" in cfg:
-            secrets.append({
-                "key": f"{profile.upper()}_TOKEN",
-                "value": cfg["token"].get("key", "") if isinstance(cfg["token"], dict) else cfg["token"],
-                "type": "token",
-                "targets": [{"kind": "file", "path": auth_path, "jsonPath": f"profiles.{profile}.token.key"}]
-            })
-
-print(json.dumps(secrets, indent=2))
-EOF
-}
 
 # Notify start
 if [ "$NOTIFY" = "--notify" ]; then
@@ -596,13 +500,6 @@ echo "=== AMCP Checkpoint ==="
 echo "Content: $CONTENT_DIR"
 echo "Identity: $IDENTITY_PATH"
 [ -n "$PREVIOUS_CID" ] && echo "Previous CID: $PREVIOUS_CID"
-
-# Extract secrets
-echo "Extracting secrets..."
-extract_secrets > "$SECRETS_FILE"
-chmod 600 "$SECRETS_FILE"
-SECRET_COUNT=$(python3 -c "import json; print(len(json.load(open('$SECRETS_FILE'))))")
-echo "Found $SECRET_COUNT secrets"
 
 # Pre-validation: scan content for cleartext secrets
 scan_for_secrets "$CONTENT_DIR" "$FORCE_CHECKPOINT"
@@ -655,14 +552,14 @@ cleanup_smart() {
     rm -rf "$SMART_STAGING"
   fi
 }
-trap 'cleanup; cleanup_smart' EXIT
+trap cleanup_smart EXIT
 
 # Create checkpoint
 TIMESTAMP=$(date +%Y%m%d-%H%M%S)
 CHECKPOINT_PATH="$CHECKPOINT_DIR/checkpoint-$TIMESTAMP.amcp"
 
 echo "Creating checkpoint..."
-AMCP_ARGS="checkpoint create --identity $IDENTITY_PATH --content $EFFECTIVE_CONTENT_DIR --secrets $SECRETS_FILE --out $CHECKPOINT_PATH"
+AMCP_ARGS="checkpoint create --identity $IDENTITY_PATH --content $EFFECTIVE_CONTENT_DIR --out $CHECKPOINT_PATH"
 [ -n "$PREVIOUS_CID" ] && AMCP_ARGS="$AMCP_ARGS --previous $PREVIOUS_CID"
 
 $AMCP_CLI $AMCP_ARGS
@@ -735,7 +632,7 @@ cat > "$LAST_CHECKPOINT_FILE" << EOJSON
   "localPath": "$CHECKPOINT_PATH",
   "timestamp": "$(date -Iseconds)",
   "previousCID": "$PREVIOUS_CID",
-  "secretCount": $SECRET_COUNT,
+  "secretCount": 0,
   "encrypted": $ENCRYPTED_FLAG
 }
 EOJSON

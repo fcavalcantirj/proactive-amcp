@@ -359,15 +359,13 @@ try_rehydrate() {
   fi
 
   # Resuscitate (verify + decrypt)
-  local secrets_file="/tmp/secrets-$$.json"
   local content_dir="/tmp/restored-$$"
-  TEMP_FILES+=("$secrets_file" "$content_dir")
+  TEMP_FILES+=("$content_dir")
 
   if ! $AMCP_CLI resuscitate \
        --checkpoint "$checkpoint_path" \
        --identity "$IDENTITY_PATH" \
-       --out-content "$content_dir" \
-       --out-secrets "$secrets_file" 2>&1 | tee -a "$RECOVERY_LOG"; then
+       --out-content "$content_dir" 2>&1 | tee -a "$RECOVERY_LOG"; then
     log "Resuscitate command failed"
     return 1
   fi
@@ -395,15 +393,8 @@ try_rehydrate() {
     done
   fi
 
-  # Inject secrets
-  if [ -f "$secrets_file" ] && [ -s "$secrets_file" ]; then
-    log "Injecting secrets..."
-    if [ -x "$SCRIPT_DIR/inject-secrets.sh" ]; then
-      "$SCRIPT_DIR/inject-secrets.sh" "$secrets_file" 2>&1 | tee -a "$RECOVERY_LOG" || true
-    else
-      log "inject-secrets.sh not found, skipping"
-    fi
-  fi
+  # Credentials are not restored: checkpoints never carry them since 1.2.0.
+  log "Credentials are not restored from checkpoints; on a new machine, enter them again in ~/.amcp/config.json and ~/.openclaw/"
 
   # Validate learning storage JSONL format (if present)
   local learning_dir="$CONTENT_DIR/memory/learning"
@@ -458,7 +449,7 @@ if os.path.isfile(stats_path):
   fi
 
   # Cleanup temp files
-  rm -rf "$content_dir" "$secrets_file"
+  rm -rf "$content_dir"
   [ -n "$cid" ] && rm -f "$checkpoint_path"
 
   # Restart gateway with restored config

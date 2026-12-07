@@ -216,7 +216,6 @@ assert_routed_to_with_args() {
 
 @test "existence: secrets internal scripts exist" {
   [ -f "$REAL_SCRIPT_DIR/_secrets-scan.sh" ]
-  [ -f "$REAL_SCRIPT_DIR/_secrets-inject.sh" ]
   [ -f "$REAL_SCRIPT_DIR/_secrets-precommit.sh" ]
 }
 
@@ -508,11 +507,10 @@ assert_routed_to_with_args() {
   assert_routed_to "$probe_log" "_secrets-scan.sh"
 }
 
-@test "routing: secrets inject → _secrets-inject.sh" {
-  local probe_log
-  probe_log="$(install_route_probes)"
+@test "secrets inject is refused: checkpoints never carry credentials (1.2.0)" {
   run "$SANDBOXED_SCRIPTS/secrets.sh" inject /tmp/secrets.json
-  assert_routed_to "$probe_log" "_secrets-inject.sh"
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"removed in 1.2.0"* ]]
 }
 
 @test "routing: secrets pre-commit → _secrets-precommit.sh" {

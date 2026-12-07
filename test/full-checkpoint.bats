@@ -40,6 +40,9 @@ if [ "$1" = "identity" ] && [ "$2" = "validate" ]; then
   exit 0
 fi
 if [ "$1" = "checkpoint" ] && [ "$2" = "create" ]; then
+  echo "$*" >> "$HOME/.amcp/amcp-create-args.log"
+  # Keep what a --secrets file handed to amcp, as a real checkpoint would hold it
+  prev=""; for a in "$@"; do [ "$prev" = "--secrets" ] && cp "$a" "$HOME/.amcp/received-secrets-$$.json"; prev="$a"; done
   # Find --out argument and create a fake checkpoint file
   while [ $# -gt 0 ]; do
     if [ "$1" = "--out" ]; then
@@ -110,6 +113,13 @@ EORSYNC
   },
   "notify": {
     "target": "123456789"
+  },
+  "agentmemory": {
+    "email": "agent@example.com",
+    "password": "agentmemory-password-value-1234"
+  },
+  "recovery": {
+    "mnemonic": "abandon ability able about above absent absorb abstract absurd abuse access accident"
   }
 }
 EOCONFIG
@@ -274,7 +284,6 @@ run_staging_only() {
   echo "OUTPUT: $output"
   [ "$status" -eq 0 ]
   [[ "$output" == *"FULL CHECKPOINT COMPLETE"* ]]
-  [[ "$output" == *"secrets"* ]]
 }
 
 @test "full pipeline: refuses if workspace has hardcoded secret" {
@@ -285,4 +294,46 @@ run_staging_only() {
   echo "OUTPUT: $output"
   [ "$status" -ne 0 ]
   [[ "$output" == *"REFUSED"* ]] || [[ "$output" == *"cleartext secrets"* ]]
+}
+
+# ============================================================
+# T1.4: Checkpoints never carry credentials or the recovery phrase (1.2.0)
+# VirusTotal Code Insight rated the skill malicious because checkpoints bundled
+# credentials, OAuth tokens and the recovery mnemonic. A checkpoint now holds the
+# workspace, the public identity and redacted config only.
+# ============================================================
+
+# Every file under $HOME except the config files the user wrote, whose text holds $1.
+files_holding() {
+  grep -rlF -- "$1" "$HOME" 2>/dev/null \
+    | grep -vE "/\.amcp/config\.json$|/\.openclaw/(openclaw|auth-profiles)\.json$" || true
+}
+
+@test "full checkpoint hands amcp no secrets file" {
+  run run_full_checkpoint
+  echo "OUTPUT: $output"
+  [ "$status" -eq 0 ]
+  [ -s "$AMCP_DIR/amcp-create-args.log" ]
+  ! grep -q -- "--secrets" "$AMCP_DIR/amcp-create-args.log"
+}
+
+@test "quick checkpoint hands amcp no secrets file" {
+  run bash "$SANDBOXED_SCRIPTS/checkpoint.sh"
+  echo "OUTPUT: $output"
+  [ "$status" -eq 0 ]
+  [ -s "$AMCP_DIR/amcp-create-args.log" ]
+  ! grep -q -- "--secrets" "$AMCP_DIR/amcp-create-args.log"
+}
+
+@test "no checkpoint run copies the mnemonic, a password or a token anywhere" {
+  run run_full_checkpoint
+  [ "$status" -eq 0 ]
+  run bash "$SANDBOXED_SCRIPTS/checkpoint.sh"
+  [ "$status" -eq 0 ]
+  for value in "abandon ability able" "agentmemory-password-value" "pinata_jwt_secret_value" \
+               "sk-ant-test-1234567890" "BSA_test_key_value" "AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw"; do
+    found=$(files_holding "$value")
+    echo "value '$value' found in: $found"
+    [ -z "$found" ]
+  done
 }

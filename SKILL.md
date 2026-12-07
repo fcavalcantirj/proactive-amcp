@@ -26,7 +26,7 @@ triggers:
 
 You are now protected by the **Agent Memory Continuity Protocol**.
 
-Your soul, memories, and secrets can be backed up to IPFS and restored from anywhere.
+Your soul and memories can be backed up to IPFS and restored from anywhere. Credentials are never backed up.
 
 ---
 
@@ -232,7 +232,7 @@ Your checkpoints live on IPFS, not some random cloud:
 
 ```
 Identity = Ed25519 keypair → AID (Agent ID)
-Checkpoint = Sign(Encrypt(soul + memories + secrets, X25519(identity)))
+Checkpoint = Sign(Encrypt(soul + memories, X25519(identity)))
 CID = SHA256(checkpoint) → content address
 Recovery = identity.json + CID → full restoration
 ```
@@ -264,7 +264,7 @@ bash SKILL_DIR/scripts/proactive-amcp.sh groq status
 ### Checkpoint
 
 ```bash
-# Full checkpoint (workspace + secrets + ontology + soul drift detection)
+# Full checkpoint (workspace + ontology + soul drift detection)
 bash SKILL_DIR/scripts/proactive-amcp.sh checkpoint
 
 # With notification on completion
@@ -420,9 +420,6 @@ Alias: `memory-prune` → `memory prune`.
 # Scan directory for cleartext secrets
 bash SKILL_DIR/scripts/proactive-amcp.sh secrets scan <directory>
 
-# Inject secrets from backup JSON to file/env/systemd targets
-bash SKILL_DIR/scripts/proactive-amcp.sh secrets inject <secrets.json>
-
 # Git pre-commit hook to block secret commits
 bash SKILL_DIR/scripts/proactive-amcp.sh secrets pre-commit
 ```
@@ -491,10 +488,11 @@ Two ways to capture knowledge:
 | AGENTS.md | How you behave | Yes |
 | USER.md | Who you serve | Yes |
 | TOOLS.md | Tool configs | Yes |
-| API keys | Service credentials | **Double encrypted** |
 | identity.json | Your signing key | Included for self-recovery |
 
-**Secrets are extracted, encrypted separately, then the whole checkpoint is encrypted.**
+**Checkpoints never carry credentials** (API keys, tokens, passwords, the recovery phrase). They stay in the
+files you wrote (`~/.amcp/config.json`, `~/.openclaw/`); after a restore on a new machine, enter them again.
+A checkpoint holds a redacted copy of `openclaw.json` so the structure comes back without the values.
 
 ---
 
@@ -608,7 +606,6 @@ In v0.8.0, scripts were consolidated into hub commands with subcommands. All old
 | `scripts/memory-prune-batch.sh` | `proactive-amcp.sh memory prune-batch` |
 | `scripts/memory-evolution.sh` | `proactive-amcp.sh memory evolution` |
 | `scripts/scan-secrets.sh` | `proactive-amcp.sh secrets scan` |
-| `scripts/inject-secrets.sh` | `proactive-amcp.sh secrets inject` |
 | `scripts/pre-commit-secrets.sh` | `proactive-amcp.sh secrets pre-commit` |
 | `scripts/list-checkpoints.sh` | `proactive-amcp.sh checkpoints` |
 | `scripts/checkpoint-decrypt.sh` | `proactive-amcp.sh checkpoint` (with decrypt flags) |

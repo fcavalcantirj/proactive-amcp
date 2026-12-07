@@ -174,9 +174,9 @@ The nuclear option — full agent state recovery from IPFS.
 
 1. **Fetch checkpoint** from IPFS gateways (priority order):
    - Solvr (`ipfs.solvr.dev`) > Pinata > IPFS.io > Cloudflare
-2. **Decrypt and verify** via `amcp resuscitate` (verify signature, decrypt secrets)
+2. **Decrypt and verify** via `amcp resuscitate` (verify signature, decrypt content)
 3. **Restore workspace** to `$CONTENT_DIR` (skip code repos)
-4. **Inject secrets** via `inject-secrets.sh`
+4. **Credentials are not restored**: checkpoints never carry them since 1.2.0; enter them again on a new machine
 5. **Validate learning data** (problems.jsonl, learnings.jsonl)
 6. **Validate ontology** graph (if validator exists)
 7. **Recreate Python venvs** from manifest (if script exists)
